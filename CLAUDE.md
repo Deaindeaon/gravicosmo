@@ -4,15 +4,33 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Gravicosmo is a browser-based gravity simulation written as a single self-contained HTML file (`gravity.html`). No build system, no dependencies to install — just open the file in a browser. The UI is in French.
+Gravicosmo is a browser-based gravity simulation. The UI is in French. No build system, no dependencies to install — just open `gravity.html` in a browser (requires a local server or serving over HTTP since scripts are loaded from separate files).
 
 ## How to Run
 
-Open `gravity.html` directly in a browser. No server or build step required. The only external dependency is the `astronomy-engine` library loaded via CDN (`<script>` tag in `<head>`).
+Serve the project directory with any HTTP server (e.g. `npx serve`, `python -m http.server`, VS Code Live Server) and open `gravity.html`. The only external dependency is the `astronomy-engine` library loaded via CDN.
 
 ## Architecture
 
-Everything lives in `gravity.html` — HTML structure, CSS (`<style>`), and all JavaScript (`<script>`) in one file (~1600 lines). The app has three distinct modes controlled by `currentMode`:
+The project is split into `gravity.html` (HTML + CSS) and 7 JavaScript files in `js/`:
+
+```
+gravity.html          — HTML structure, CSS styles, script imports
+js/
+  data.js             — Constants & data (NASA_BODIES, BB_ERAS, COLORS, G, SOFTENING)
+  state.js            — All shared mutable state & DOM references (canvas, ctx, mode, bodies, bb, etc.)
+  cosmos.js           — Cosmos mode: computeCosmosPositions, drawCosmos, updateInfoPanel, prefillTrails, getBodyAtScreen
+  bigbang.js          — Big Bang mode: initBigBang, updateBigBang, drawBigBang, era/temp/formatting helpers
+  playground.js       — Playground mode: Body class, addBody, updatePlayground, drawPlayground, drawGrid, drawGravityField
+  main.js             — Main loop (requestAnimationFrame), setMode(), demo scene initialization
+  input.js            — All event listeners: mouse, keyboard, wheel, button clicks
+```
+
+Scripts are loaded in order via `<script>` tags (not ES modules) — all functions and variables are global. The load order matters: `data → state → cosmos → bigbang → playground → main → input`.
+
+### Three Modes
+
+Controlled by global `currentMode`:
 
 - **Playground** (`'playground'`): Interactive N-body gravity sandbox. Users place planets, drag to set velocity, adjust mass with scroll wheel. Uses Newtonian gravity with optional trails, merging, and gravity field grid visualization.
 - **Cosmos** (`'cosmos'`): Real-time solar system visualization using NASA/JPL data via the `astronomy-engine` library. Computes heliocentric positions for all planets + Moon + Pluto. Shows real orbital positions, supports time manipulation, and displays detailed planet info panels.
@@ -25,8 +43,8 @@ Everything lives in `gravity.html` — HTML structure, CSS (`<style>`), and all 
 
 ### Rendering
 
-All rendering uses a single `<canvas>` element with 2D context. Each mode has its own draw function (`drawPlayground` implicit in the main loop, `drawCosmos`, `drawBigBang`). Animation runs via `requestAnimationFrame`. The canvas auto-resizes to fill the viewport.
+All rendering uses a single `<canvas>` element with 2D context. Each mode has its own draw function (`drawPlayground`, `drawCosmos`, `drawBigBang`). Animation runs via `requestAnimationFrame`. The canvas auto-resizes to fill the viewport.
 
 ### Input Handling
 
-Mouse and keyboard events are shared across modes with mode-specific branching. Scroll wheel controls mass (playground) or zoom (cosmos/bigbang). Keyboard shortcuts include Space (pause), C (clear), F (gravity field toggle), R (reset/realtime), +/- (time speed).
+Mouse and keyboard events are shared across modes with mode-specific branching in `input.js`. Scroll wheel controls mass (playground) or zoom (cosmos/bigbang). Keyboard shortcuts include Space (pause), C (clear), F (gravity field toggle), R (reset/realtime), +/- (time speed).
