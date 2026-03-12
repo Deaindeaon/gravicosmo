@@ -593,7 +593,7 @@
         if (paused) return;
 
         // Constant physics timestep — simple and stable
-        const simDt = dt * bb.speed * 0.3;
+        const simDt = dt * bb.speed * 0.5;
         bb.time += simDt;
 
         // Determine current era
@@ -651,24 +651,24 @@
         if (t >= 40) {
             const cx = W/2, cy = H/2;
             // Decelerates due to gravity, then re-accelerates with dark energy (t~600)
-            const hubbleBase = t < 270 ? 0.08 : (t < 600 ? 0.03 : 0.06);
+            const hubbleBase = t < 270 ? 0.4 : (t < 600 ? 0.15 : 0.35);
             for (let i = 0; i < N; i++) {
                 const idx = i * 6;
                 const dx = p[idx] - cx, dy = p[idx+1] - cy;
-                p[idx+2] += dx * hubbleBase * simDt * 0.001;
-                p[idx+3] += dy * hubbleBase * simDt * 0.001;
+                p[idx+2] += dx * hubbleBase * simDt * 0.002;
+                p[idx+3] += dy * hubbleBase * simDt * 0.002;
             }
             for (let i = 0; i < ND; i++) {
                 const idx = i * 5;
                 const dx = dm[idx] - cx, dy = dm[idx+1] - cy;
-                dm[idx+2] += dx * hubbleBase * simDt * 0.001;
-                dm[idx+3] += dy * hubbleBase * simDt * 0.001;
+                dm[idx+2] += dx * hubbleBase * simDt * 0.002;
+                dm[idx+3] += dy * hubbleBase * simDt * 0.002;
             }
         }
 
         // 3. GRAVITY (after inflation settles, pulls matter into clumps)
-        if (t >= 120) {
-            const gravStr = t < 200 ? 0.3 : (t < 370 ? 0.8 : 1.2);
+        if (t >= 100) {
+            const gravStr = t < 200 ? 0.6 : (t < 370 ? 1.5 : 2.0);
             const softening = 20;
 
             // Spatial hashing for efficient N-body gravity
@@ -751,7 +751,7 @@
         }
 
         // 4. DAMPING (radiation pressure / viscosity)
-        const damping = t < 140 ? 0.998 : (t < 270 ? 0.9995 : 0.9999);
+        const damping = t < 140 ? 0.9995 : (t < 270 ? 0.9998 : 0.9999);
 
         // 5. UPDATE POSITIONS
         let maxR = 0;
@@ -767,9 +767,9 @@
             if (r > maxR) maxR = r;
 
             // Star formation in dense, slow regions
-            if (t > 420 && p[idx+5] < 3) {
+            if (t > 380 && p[idx+5] < 3) {
                 const speed2 = p[idx+2]*p[idx+2] + p[idx+3]*p[idx+3];
-                if (speed2 < 0.5 && Math.random() < 0.0003) {
+                if (speed2 < 1.0 && Math.random() < 0.0008) {
                     p[idx+5] = 3;
                     p[idx+4] *= 3;
                 }
@@ -802,10 +802,12 @@
             bb.clusterCount = clusters;
         }
 
-        // Auto-zoom out as universe expands
+        // Auto-zoom out as universe expands (smooth, not too aggressive)
         if (t > 30 && maxR > 0) {
-            const targetZoom = Math.min(1, (Math.min(W, H) * 0.4) / maxR);
-            bb.zoom += (targetZoom - bb.zoom) * 0.02;
+            const targetZoom = Math.min(1, (Math.min(W, H) * 0.45) / maxR);
+            const zoomSmooth = t < 90 ? 0.015 : 0.005;
+            bb.zoom += (targetZoom - bb.zoom) * zoomSmooth;
+            bb.zoom = Math.max(0.02, bb.zoom);
         }
 
         updateBBInfo();
@@ -958,7 +960,7 @@
         // SINGULARITY EFFECT (t < 20) — slow pulsating energy point
         if (t < 20) {
             const intensity = 1 - t / 20;
-            const pulseR = 2 + Math.sin(t * 3) * 1.5 + Math.sin(t * 5) * 0.8;
+            const pulseR = Math.max(0.1, 2 + Math.sin(t * 3) * 1.5 + Math.sin(t * 5) * 0.8);
             // Infinite energy point
             const singGrad = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, 80 * (1 - intensity * 0.8));
             singGrad.addColorStop(0, `rgba(255,255,255,${intensity})`);
